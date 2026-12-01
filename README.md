@@ -44,6 +44,13 @@ python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --reload
 ```
 
+Install [Ollama](https://ollama.com/download) and download
+the local language model:
+
+```bash
+ollama pull qwen3:4b
+```
+
 API documentation: http://localhost:8000/docs
 
 ## Testing
@@ -55,11 +62,16 @@ python -m pytest tests/ -v
 
 ## Development Status
 
-The project is under active development.
+The backend foundation and local LLM integration are complete.
+The system can analyze supplied infrastructure incident data
+using Qwen3:4b through Ollama, generate structured diagnostic
+responses, validate outputs, and report inference performance
+metrics.
 
-The initial FastAPI backend, health check endpoint,
-centralized configuration, and 13 automated tests
-have been implemented and successfully tested.
+The current implementation includes asynchronous LLM
+communication, timeout handling, response validation, and
+38 passing automated tests.
 
-The technology stack includes both implemented and
-planned integrations.
+Live infrastructure diagnostics, agent orchestration,
+RAG, and controlled remediation are planned for subsequent
+development phases.
