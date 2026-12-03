@@ -62,16 +62,18 @@ python -m pytest tests/ -v
 
 ## Development Status
 
-The backend foundation and local LLM integration are complete.
-The system can analyze supplied infrastructure incident data
-using Qwen3:4b through Ollama, generate structured diagnostic
-responses, validate outputs, and report inference performance
-metrics.
+The system currently supports local LLM inference,
+structured incident diagnostics, native tool calling,
+and controlled execution of read-only system tools.
 
-The current implementation includes asynchronous LLM
-communication, timeout handling, response validation, and
-38 passing automated tests.
+The agent can independently select registered tools,
+collect system information, and generate answers based
+on retrieved operational data. Tool execution is
+restricted through explicit allowlists, permission
+checks, argument validation, and execution limits.
 
-Live infrastructure diagnostics, agent orchestration,
-RAG, and controlled remediation are planned for subsequent
-development phases.
+The implementation includes 69 passing automated tests.
+
+LangGraph orchestration, infrastructure monitoring,
+RAG, persistent memory, and controlled remediation
+are planned for subsequent development phases.

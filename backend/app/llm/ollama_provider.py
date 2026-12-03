@@ -2,6 +2,7 @@ import asyncio
 import json
 
 import httpx2
+from pydantic import ValidationError
 
 from app.core.config import settings
 from app.llm.base import LLMProvider
@@ -11,7 +12,12 @@ from app.llm.exceptions import (
     LLMResponseError,
     LLMTimeoutError,
 )
-from app.llm.schemas import LLMRequest, LLMResponse
+from app.llm.schemas import (
+    LLMMessage,
+    LLMRequest,
+    LLMResponse,
+    LLMToolCall,
+)
 
 
 class OllamaProvider(LLMProvider):
@@ -27,6 +33,78 @@ class OllamaProvider(LLMProvider):
     def provider_name(self) -> str:
         return "ollama"
 
+    @staticmethod
+    def _serialize_message(message: LLMMessage) -> dict:
+        payload = {
+            "role": message.role,
+            "content": message.content,
+        }
+
+        if message.tool_calls:
+            payload["tool_calls"] = []
+
+            for call in message.tool_calls:
+                tool_call = {
+                    "function": {
+                        "name": call.name,
+                        "arguments": call.arguments,
+                    }
+                }
+
+                if call.call_id is not None:
+                    tool_call["id"] = call.call_id
+
+                payload["tool_calls"].append(tool_call)
+
+        if message.tool_name is not None:
+            payload["tool_name"] = message.tool_name
+
+        return payload
+
+    @staticmethod
+    def _parse_tool_calls(
+        message: dict,
+    ) -> list[LLMToolCall]:
+
+        raw_calls = message.get("tool_calls", [])
+
+        if not isinstance(raw_calls, list):
+            raise LLMResponseError(
+                "Invalid tool calls format."
+            )
+
+        tool_calls = []
+
+        for raw_call in raw_calls:
+
+            if not isinstance(raw_call, dict):
+                raise LLMResponseError(
+                    "Invalid tool call."
+                )
+
+            function = raw_call.get("function")
+
+            if not isinstance(function, dict):
+                raise LLMResponseError(
+                    "Missing tool function definition."
+                )
+
+            try:
+                call = LLMToolCall(
+                    call_id=raw_call.get("id"),
+                    name=function.get("name"),
+                    arguments=function.get("arguments", {}),
+                )
+
+            except ValidationError as exc:
+                raise LLMResponseError(
+                    "Invalid tool call arguments."
+                ) from exc
+
+            tool_calls.append(call)
+
+        return tool_calls
+
     async def health_check(self) -> bool:
         try:
             async with httpx2.AsyncClient(
@@ -40,10 +118,19 @@ class OllamaProvider(LLMProvider):
 
                 response.raise_for_status()
 
-                models = response.json().get("models", [])
+                data = response.json()
+
+                if not isinstance(data, dict):
+                    return False
+
+                models = data.get("models", [])
+
+                if not isinstance(models, list):
+                    return False
 
                 return any(
-                    model.get("name") == self.model
+                    isinstance(model, dict)
+                    and model.get("name") == self.model
                     for model in models
                 )
 
@@ -58,7 +145,7 @@ class OllamaProvider(LLMProvider):
         payload = {
             "model": self.model,
             "messages": [
-                message.model_dump()
+                self._serialize_message(message)
                 for message in request.messages
             ],
             "stream": False,
@@ -72,6 +159,9 @@ class OllamaProvider(LLMProvider):
 
         if request.json_schema is not None:
             payload["format"] = request.json_schema
+
+        if request.tools:
+            payload["tools"] = request.tools
 
         try:
             async with asyncio.timeout(self.timeout):
@@ -132,14 +222,31 @@ class OllamaProvider(LLMProvider):
                 "Missing or invalid assistant message."
             )
 
-        content = message.get("content")
+        content = message.get("content", "")
 
-        if not isinstance(content, str) or not content.strip():
+        if not isinstance(content, str):
+            raise LLMResponseError(
+                "Invalid assistant message content."
+            )
+
+        tool_calls = self._parse_tool_calls(message)
+
+        if not content.strip() and not tool_calls:
             raise LLMResponseError(
                 "Ollama returned an empty response."
             )
 
+        if tool_calls and not request.tools:
+            raise LLMResponseError(
+                "Unexpected tool calls in the response."
+            )
+
         if request.json_schema is not None:
+            if tool_calls:
+                raise LLMResponseError(
+                    "Expected a structured JSON response."
+                )
+
             try:
                 json.loads(content)
 
@@ -168,6 +275,7 @@ class OllamaProvider(LLMProvider):
             content=content,
             completed=completed,
             finish_reason=finish_reason,
+            tool_calls=tool_calls,
             input_tokens=input_tokens,
             output_tokens=output_tokens,
             latency_seconds=round(latency_seconds, 3),

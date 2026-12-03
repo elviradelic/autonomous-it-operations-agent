@@ -1,11 +1,29 @@
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.tools.schemas import ToolCall
+
+
+class LLMToolCall(ToolCall):
+    call_id: str | None = None
+
 
 class LLMMessage(BaseModel):
-    role: Literal["system", "user", "assistant"]
-    content: str = Field(min_length=1)
+    role: Literal["system", "user", "assistant", "tool"]
+    content: str = ""
+
+    tool_calls: list[LLMToolCall] = Field(
+        default_factory=list
+    )
+
+    tool_name: str | None = None
+
+    def model_post_init(self, __context: Any) -> None:
+        if not self.content.strip() and not self.tool_calls:
+            raise ValueError(
+                "A message must contain content or tool calls."
+            )
 
 
 class LLMRequest(BaseModel):
@@ -25,6 +43,10 @@ class LLMRequest(BaseModel):
 
     json_schema: dict | None = None
 
+    tools: list[dict[str, Any]] = Field(
+        default_factory=list
+    )
+
 
 class LLMResponse(BaseModel):
     model: str
@@ -34,11 +56,19 @@ class LLMResponse(BaseModel):
     completed: bool
     finish_reason: str | None = None
 
+    tool_calls: list[LLMToolCall] = Field(
+        default_factory=list
+    )
+
     input_tokens: int = Field(default=0, ge=0)
     output_tokens: int = Field(default=0, ge=0)
 
     latency_seconds: float = Field(default=0.0, ge=0)
     tokens_per_second: float = Field(default=0.0, ge=0)
+
+    @property
+    def has_tool_calls(self) -> bool:
+        return bool(self.tool_calls)
 
 
 class DiagnosticResponse(BaseModel):
