@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     llm_provider: Literal["ollama"] = "ollama"
 
     ollama_base_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = "qwen3:4b"
+    ollama_model: str = "qwen2.5:1.5b"
 
     ollama_timeout_seconds: float = Field(
         default=180.0,

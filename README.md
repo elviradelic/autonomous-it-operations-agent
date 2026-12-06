@@ -48,7 +48,7 @@ Install [Ollama](https://ollama.com/download) and download
 the local language model:
 
 ```bash
-ollama pull qwen3:4b
+ollama pull qwen2.5:1.5b
 ```
 
 API documentation: http://localhost:8000/docs
@@ -62,18 +62,23 @@ python -m pytest tests/ -v
 
 ## Development Status
 
-The system currently supports local LLM inference,
+The platform currently supports local LLM inference,
 structured incident diagnostics, native tool calling,
-and controlled execution of read-only system tools.
+and LangGraph-based agent orchestration.
 
-The agent can independently select registered tools,
-collect system information, and generate answers based
-on retrieved operational data. Tool execution is
-restricted through explicit allowlists, permission
-checks, argument validation, and execution limits.
+The agent can select and execute multiple read-only
+tools, collect system data, and generate structured
+responses through a REST API. Execution is controlled
+through permission checks, argument validation,
+tool call limits, and global timeouts.
 
-The implementation includes 69 passing automated tests.
+Local inference was optimized using Qwen2.5:1.5b,
+completing tested multi-tool requests in approximately
+9–12 seconds on consumer hardware.
 
-LangGraph orchestration, infrastructure monitoring,
-RAG, persistent memory, and controlled remediation
-are planned for subsequent development phases.
+The implementation includes centralized prompt
+management and 141 passing automated tests.
+
+Infrastructure monitoring, Kubernetes diagnostics,
+RAG, persistent memory, observability, and controlled
+remediation are planned for subsequent development phases.

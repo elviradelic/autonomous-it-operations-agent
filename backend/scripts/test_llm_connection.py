@@ -1,58 +1,55 @@
 import asyncio
 
 from app.llm.ollama_provider import OllamaProvider
-from app.llm.schemas import (
-    DiagnosticResponse,
-    LLMMessage,
-    LLMRequest,
+from app.llm.prompts import (
+    DIAGNOSTIC_PROMPT_VERSION,
+    build_diagnostic_request,
 )
+from app.llm.schemas import DiagnosticResponse
 
 
 async def main() -> None:
+
     provider = OllamaProvider()
 
     if not await provider.health_check():
         raise RuntimeError("Ollama model is unavailable.")
 
-    request = LLMRequest(
-        messages=[
-            LLMMessage(
-                role="system",
-                content=(
-                    "You are an IT operations assistant. "
-                    "Analyze only the supplied incident evidence. "
-                    "Do not invent logs or metrics. "
-                    "Distinguish suspected causes from facts. "
-                    "Recommend diagnostic steps only. "
-                    "Keep all fields concise."
-                ),
-            ),
-            LLMMessage(
-                role="user",
-                content=(
-                    "Analyze this simulated Kubernetes incident:\n"
-                    "Pod: payments-api-01\n"
-                    "Status: CrashLoopBackOff\n"
-                    "Restart count: 7\n"
-                    "Last termination reason: OOMKilled\n"
-                    "Memory limit: 128Mi\n"
-                    "Observed memory usage before termination: "
-                    "127Mi\n"
-                ),
-            ),
-        ],
-        temperature=0.0,
-        max_tokens=512,
-        json_schema=DiagnosticResponse.model_json_schema(),
+    incident_description = (
+        "Diagnose this Kubernetes incident:\n"
+        "Pod: payments-api-01\n"
+        "Status: CrashLoopBackOff\n"
+        "Restart count: 7\n"
+        "Last termination reason: OOMKilled\n"
+        "Memory limit: 128Mi\n"
+        "Observed memory usage: 127Mi"
     )
 
-    print("Sending diagnostic request to Ollama...")
+    request = build_diagnostic_request(
+        incident_description=incident_description,
+    )
+
+    print(f"Model: {provider.model}")
+    print(
+        f"Prompt version: "
+        f"{DIAGNOSTIC_PROMPT_VERSION}"
+    )
+
+    print(
+        "\nSending diagnostic request to Ollama...",
+        flush=True,
+    )
 
     response = await provider.generate(request)
+
+    print("\n=== RAW RESPONSE ===")
+    print(response.content)
 
     diagnosis = DiagnosticResponse.model_validate_json(
         response.content
     )
+
+    diagnosis.requires_approval = True
 
     print("\n=== DIAGNOSTIC RESPONSE ===")
     print(diagnosis.model_dump_json(indent=2))

@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from app.api.agent import router as agent_router
 from app.api.health import router as health_router
 from app.api.llm import router as llm_router
 from app.core.config import settings
@@ -17,6 +18,7 @@ app = FastAPI(
 
 app.include_router(health_router)
 app.include_router(llm_router)
+app.include_router(agent_router)
 
 
 @app.get("/", tags=["General"])

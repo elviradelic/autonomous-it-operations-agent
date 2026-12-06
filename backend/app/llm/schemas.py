@@ -91,8 +91,15 @@ class DiagnosticResponse(BaseModel):
     )
 
     confidence: float = Field(
-        ge=0.0,
-        le=1.0,
+    ge=0.0,
+    le=1.0,
+    description=(
+        "Confidence score expressed as a decimal "
+        "between 0.0 and 1.0. "
+        "For example, 95 percent confidence "
+        "must be represented as 0.95, not 95."
+    ),
+    examples=[0.75, 0.85, 0.95],
     )
 
     requires_approval: bool
